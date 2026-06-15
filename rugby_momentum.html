@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MOMENTUMS - Analyse Rugby</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: #0d1b2a; color: #fff; min-height: 100vh; }
+
+/* SETUP */
+#setup-screen { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+.setup-card { background:#1a2d42; border-radius:16px; padding:32px; width:100%; max-width:500px; box-shadow:0 8px 32px rgba(0,0,0,0.4); }
+.setup-card h1 { text-align:center; font-size:2rem; font-weight:900; letter-spacing:2px; color:#00d4aa; margin-bottom:8px; }
+.setup-card p { text-align:center; color:#aaa; margin-bottom:24px; font-size:0.9rem; }
+.form-row { display:flex; gap:12px; margin-bottom:16px; }
+.form-group { flex:1; display:flex; flex-direction:column; gap:6px; }
+.form-group label { font-size:0.8rem; color:#00d4aa; font-weight:600; text-transform:uppercase; }
+.form-group input, .form-group select { background:#0d1b2a; border:1px solid #2a4060; border-radius:8px; padding:10px 12px; color:#fff; font-size:1rem; outline:none; }
+.form-group input:focus, .form-group select:focus { border-color:#00d4aa; }
+.form-group select option { background:#0d1b2a; }
+.btn-start { width:100%; padding:14px; background:linear-gradient(135deg,#00d4aa,#0099cc); border:none; border-radius:10px; color:#fff; font-size:1.1rem; font-weight:700; cursor:pointer; margin-top:8px; }
+
+/* APP */
+#app-screen { display:none; flex-direction:column; min-height:100vh; }
+
+/* CHRONO */
+.chrono-bar { background:#0d1b2a; border-bottom:2px solid #2a4060; padding:7px 14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.chrono-display { font-size:1.6rem; font-weight:900; font-family:monospace; color:#ffc800; min-width:80px; letter-spacing:2px; }
+.chrono-display.running { color:#00d4aa; } .chrono-display.stopped { color:#ff3c6e; }
+.period-label { background:#1a2d42; border:1px solid #2a4060; border-radius:6px; padding:4px 10px; font-size:0.8rem; color:#aaa; font-weight:600; }
+.chrono-btns { display:flex; gap:6px; }
+.cbtn { padding:6px 12px; border:none; border-radius:8px; font-size:0.8rem; font-weight:700; cursor:pointer; }
+.cbtn-start{background:#00d4aa;color:#0d1b2a;} .cbtn-pause{background:#ffc800;color:#0d1b2a;}
+.cbtn-reset{background:#2a4060;color:#fff;} .cbtn-half{background:#7f5af0;color:#fff;}
+.chrono-manual { display:flex; align-items:center; gap:6px; margin-left:auto; }
+.chrono-manual label { font-size:0.75rem; color:#aaa; }
+.chrono-manual input { width:52px; background:#1a2d42; border:1px solid #2a4060; border-radius:6px; padding:4px 6px; color:#fff; font-size:0.85rem; text-align:center; outline:none; }
+.cbtn-settime { background:#1a2d42; border:1px solid #00d4aa; color:#00d4aa; font-size:0.75rem; padding:4px 8px; border-radius:6px; cursor:pointer; }
+
+/* SCOREBOARD */
+.scoreboard { background:linear-gradient(135deg,#0d1b2a,#1a2d42); border-bottom:2px solid #00d4aa; padding:8px 16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.score-team { display:flex; flex-direction:column; align-items:center; gap:2px; flex:1; }
+.score-team-name { font-size:0.75rem; font-weight:700; color:#aaa; text-transform:uppercase; letter-spacing:1px; }
+.score-pts { font-size:2.4rem; font-weight:900; font-family:monospace; line-height:1; }
+.score-pts.home { color:#00d4aa; }
+.score-pts.away { color:#ff3c6e; }
+.score-center { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.score-sep { font-size:1.8rem; font-weight:900; color:#aaa; }
+.score-momentum { font-size:0.8rem; font-weight:700; font-family:monospace; }
+.score-actions { font-size:0.7rem; color:#aaa; }
+
+/* TABS */
+.tabs { display:flex; background:#0d1b2a; border-bottom:1px solid #2a4060; }
+.tab { flex:1; padding:9px 4px; text-align:center; font-size:0.75rem; font-weight:600; cursor:pointer; color:#aaa; border-bottom:3px solid transparent; }
+.tab.active { color:#00d4aa; border-bottom-color:#00d4aa; }
+
+/* ACTIONS */
+#tab-actions { padding:10px; }
+.actions-grid { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:start; }
+.col-header { text-align:center; font-size:1rem; font-weight:900; padding:6px; border-radius:8px; margin-bottom:4px; }
+.col-header.pos { background:rgba(0,212,170,0.15); color:#00d4aa; }
+.col-header.neg { background:rgba(255,60,110,0.15); color:#ff3c6e; }
+.col-divider { width:2px; background:#2a4060; margin:0 3px; align-self:stretch; border-radius:2px; }
+.btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.btn-action { padding:9px 4px; border:none; border-radius:10px; font-size:0.8rem; font-weight:800; cursor:pointer; transition:transform 0.1s; }
+.btn-action:active { transform:scale(0.93); }
+.btn-pos { background:linear-gradient(135deg,#00d4aa,#00b894); color:#fff; box-shadow:0 3px 8px rgba(0,212,170,0.3); }
+.btn-neg { background:linear-gradient(135deg,#ff3c6e,#cc2255); color:#fff; box-shadow:0 3px 8px rgba(255,60,110,0.3); }
+.neutral-row { display:flex; justify-content:center; margin-top:10px; }
+.btn-neutral { padding:10px 36px; background:linear-gradient(135deg,#0099cc,#0077aa); border:none; border-radius:10px; color:#fff; font-size:1rem; font-weight:800; cursor:pointer; }
+.custom-input-row { display:flex; gap:6px; margin-top:6px; }
+.custom-input-row input { flex:1; background:#0d1b2a; border:1px solid #2a4060; border-radius:8px; padding:7px; color:#fff; font-size:0.9rem; outline:none; }
+
+/* GRAPH */
+#tab-graph { padding:10px; overflow-x:auto; }
+.graph-header { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; }
+.chain-totals { display:flex; gap:8px; align-items:center; }
+.chain-total-label { font-size:0.7rem; color:#00d4aa; font-weight:700; text-transform:uppercase; letter-spacing:1px; }
+.chain-bubble { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1rem; font-weight:900; border:2px solid; }
+.chain-bubble.pos { background:transparent; border-color:#00d4aa; color:#00d4aa; }
+.chain-bubble.neg { background:transparent; border-color:#ff3c6e; color:#ff3c6e; }
+.diff-badge { background:transparent; border:2px solid #00d4aa; border-radius:50px; padding:4px 14px; font-size:0.9rem; font-weight:900; color:#00d4aa; }
+.diff-badge.neg { border-color:#ff3c6e; color:#ff3c6e; }
+.graph-canvas-wrap { position:relative; width:100%; min-width:320px; }
+canvas#momentumChart { width:100% !important; }
+.mt-label { position:absolute; bottom:24px; font-size:0.65rem; color:#aaa; font-weight:700; text-transform:uppercase; letter-spacing:1px; text-align:center; pointer-events:none; }
+
+/* HEATMAP */
+#tab-heat { padding:12px; }
+.heat-wrap { background:#1a2d42; border-radius:12px; padding:12px; margin-bottom:12px; }
+.heat-title { font-size:0.9rem; font-weight:700; color:#00d4aa; margin-bottom:8px; text-align:center; }
+.heat-filter { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; justify-content:center; }
+.hf-btn { padding:4px 12px; border:none; border-radius:16px; font-size:0.78rem; font-weight:700; cursor:pointer; background:#2a4060; color:#aaa; }
+.hf-btn.active { background:#00d4aa; color:#0d1b2a; }
+.field-outer { width:100%; position:relative; background:#2d8a4e; border-radius:10px; overflow:hidden; }
+
+/* LOG */
+#tab-log { padding:12px; }
+.log-list { max-height:56vh; overflow-y:auto; display:flex; flex-direction:column; gap:5px; }
+.log-item { display:flex; align-items:center; gap:8px; background:#1a2d42; border-radius:8px; padding:7px 10px; font-size:0.82rem; }
+.log-dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+.log-dot.pos{background:#00d4aa;} .log-dot.neg{background:#ff3c6e;} .log-dot.neu{background:#0099cc;}
+.log-label { flex:1; font-weight:600; }
+.log-zone { font-size:0.7rem; color:#7f5af0; }
+.log-time { color:#ffc800; font-size:0.75rem; font-weight:700; font-family:monospace; }
+.log-realtime { color:#aaa; font-size:0.68rem; }
+.log-undo { background:none; border:1px solid #2a4060; border-radius:6px; padding:2px 7px; color:#aaa; cursor:pointer; font-size:0.72rem; }
+.log-undo:hover { color:#ff3c6e; border-color:#ff3c6e; }
+
+/* EXPORT */
+#tab-export { padding:12px; }
+.export-card { background:#1a2d42; border-radius:12px; padding:16px; margin-bottom:12px; }
+.export-card h3 { color:#00d4aa; margin-bottom:12px; font-size:0.95rem; }
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.stat-box { background:#0d1b2a; border-radius:8px; padding:10px; text-align:center; }
+.stat-box .val { font-size:1.5rem; font-weight:900; }
+.stat-box .lbl { font-size:0.7rem; color:#aaa; margin-top:2px; }
+.val.pos{color:#00d4aa;} .val.neg{color:#ff3c6e;} .val.neu{color:#0099cc;}
+.btn-export { width:100%; padding:12px; border:none; border-radius:10px; font-size:0.95rem; font-weight:700; cursor:pointer; margin-top:8px; }
+.btn-pdf{background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;}
+.btn-csv{background:linear-gradient(135deg,#27ae60,#1e8449);color:#fff;}
+.btn-reset{background:linear-gradient(135deg,#7f8c8d,#566573);color:#fff;margin-top:16px;}
+
+/* MODAL */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:1000; display:flex; align-items:center; justify-content:center; padding:12px; }
+.modal-box { background:#1a2d42; border-radius:16px; padding:14px; width:100%; max-width:560px; }
+.modal-title { font-size:0.95rem; font-weight:700; color:#00d4aa; margin-bottom:2px; text-align:center; }
+.modal-sub { font-size:0.75rem; color:#aaa; text-align:center; margin-bottom:10px; }
+.modal-btns { display:flex; gap:8px; justify-content:center; margin-top:10px; }
+.modal-btn { padding:8px 20px; border:none; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.85rem; }
+.modal-btn-skip { background:#2a4060; color:#aaa; }
+
+/* TOAST */
+.toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#ffc800; color:#0d1b2a; padding:10px 22px; border-radius:20px; font-weight:800; font-size:0.9rem; z-index:9999; display:none; box-shadow:0 4px 20px rgba(255,200,0,0.5); }
+.toast.show { display:block; animation:fadeInOut 3s forwards; }
+@keyframes fadeInOut { 0%{opacity:0;top:30px} 10%{opacity:1;top:16px} 80%{opacity:1} 100%{opacity:0} }
+.period-marker { width:100%; text-align:center; font-size:0.75rem; color:#7f5af0; font-weight:700; padding:4px; background:rgba(127,90,240,0.1); border-radius:6px; }
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <h1>🏉 MOMENTUMS</h1>
+    <p>Analyse de momentum rugby — Ligue Hauts-de-France</p>
+    <div class="form-row">
+      <div class="form-group"><label>Équipe domicile</label><input type="text" id="team-home" placeholder="Ex: Amiens RC"/></div>
+      <div class="form-group"><label>Équipe visiteur</label><input type="text" id="team-away" placeholder="Ex: Lille RC"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Date</label><input type="date" id="match-date"/></div>
+      <div class="form-group"><label>Compétition</label><input type="text" id="match-comp" placeholder="Ex: Fédérale 3"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Durée mi-temps (min)</label>
+        <select id="half-duration"><option value="40">40 min</option><option value="35">35 min</option><option value="30">30 min</option><option value="20">20 min</option></select>
+      </div>
+      <div class="form-group"><label>Analyste</label><input type="text" id="analyst" placeholder="Votre nom"/></div>
+    </div>
+    <button class="btn-start" onclick="startMatch()">▶ Démarrer l'analyse</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <!-- CHRONO -->
+  <div class="chrono-bar">
+    <div class="chrono-display" id="chrono-display">00:00</div>
+    <div class="period-label" id="period-label">1ère MT</div>
+    <div class="chrono-btns">
+      <button class="cbtn cbtn-start" id="btn-startstop" onclick="toggleChrono()">▶ Start</button>
+      <button class="cbtn cbtn-reset" onclick="resetChrono()">↺</button>
+      <button class="cbtn cbtn-half" onclick="markHalftime()">⏱ Mi-temps</button>
+    </div>
+    <div class="chrono-manual">
+      <label>Aller à :</label>
+      <input type="text" id="manual-time" placeholder="40:00" maxlength="5"/>
+      <button class="cbtn-settime" onclick="setManualTime()">OK</button>
+    </div>
+  </div>
+
+  <!-- SCOREBOARD -->
+  <div class="scoreboard">
+    <div class="score-team">
+      <div class="score-team-name" id="sb-home-name">DOM</div>
+      <div class="score-pts home" id="sb-home-pts">0</div>
+      <div class="score-actions" id="sb-home-detail"></div>
+    </div>
+    <div class="score-center">
+      <div class="score-sep">–</div>
+      <div class="score-momentum" id="sb-momentum" style="color:#aaa">Momentum : 0</div>
+      <div class="score-actions" id="sb-actions" style="font-size:0.7rem;color:#aaa"></div>
+    </div>
+    <div class="score-team">
+      <div class="score-team-name" id="sb-away-name">ADV</div>
+      <div class="score-pts away" id="sb-away-pts">0</div>
+      <div class="score-actions" id="sb-away-detail"></div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('actions',this)">🎮 Actions</div>
+    <div class="tab" onclick="showTab('graph',this)">📈 Graphique</div>
+    <div class="tab" onclick="showTab('heat',this)">🗺 Terrain</div>
+    <div class="tab" onclick="showTab('log',this)">📋 Journal</div>
+    <div class="tab" onclick="showTab('export',this)">📤 Export</div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div id="tab-actions">
+    <div class="actions-grid">
+      <div>
+        <div class="col-header pos">✅ POSITIF</div>
+        <div class="btn-grid" id="pos-buttons"></div>
+      </div>
+      <div class="col-divider"></div>
+      <div>
+        <div class="col-header neg">❌ NÉGATIF</div>
+        <div class="btn-grid" id="neg-buttons"></div>
+      </div>
+    </div>
+    <div class="neutral-row">
+      <button class="btn-neutral" onclick="addAction('N','Neutre','neu',{})">⚪ N — NEUTRE</button>
+    </div>
+    <!-- Custom buttons row -->
+    <div style="margin-top:12px;display:flex;justify-content:center;">
+      <button onclick="openCustomModal()" style="background:linear-gradient(135deg,#7f5af0,#5f3dc4);border:none;border-radius:10px;color:#fff;padding:9px 24px;font-size:0.85rem;font-weight:700;cursor:pointer;letter-spacing:0.5px;">⚙️ Gérer mes boutons personnalisés</button>
+    </div>
+  </div>
+
+  <!-- CUSTOM BUTTON MANAGER MODAL -->
+  <div class="modal-overlay" id="custom-modal" style="display:none">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="modal-title" style="color:#7f5af0;">⚙️ Boutons personnalisés</div>
+      <div class="modal-sub">Créez vos propres actions et définissez leur comportement</div>
+
+      <!-- Form -->
+      <div style="background:#0d1b2a;border-radius:12px;padding:14px;margin-bottom:12px;">
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;gap:8px;">
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px;">
+              <label style="font-size:0.72rem;color:#7f5af0;font-weight:700;text-transform:uppercase;">Abréviation (ex: BL)</label>
+              <input type="text" id="cb-code" maxlength="6" placeholder="Ex: BL" style="background:#1a2d42;border:1px solid #2a4060;border-radius:8px;padding:8px 10px;color:#fff;font-size:0.9rem;outline:none;"/>
+            </div>
+            <div style="flex:2;display:flex;flex-direction:column;gap:4px;">
+              <label style="font-size:0.72rem;color:#7f5af0;font-weight:700;text-transform:uppercase;">Libellé complet</label>
+              <input type="text" id="cb-label" placeholder="Ex: Bloc en ligne" style="background:#1a2d42;border:1px solid #2a4060;border-radius:8px;padding:8px 10px;color:#fff;font-size:0.9rem;outline:none;"/>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <label style="font-size:0.72rem;color:#7f5af0;font-weight:700;text-transform:uppercase;">Description (aide-mémoire)</label>
+            <input type="text" id="cb-desc" placeholder="Ex: Bloc défensif réussi en ligne" style="background:#1a2d42;border:1px solid #2a4060;border-radius:8px;padding:8px 10px;color:#fff;font-size:0.9rem;outline:none;"/>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px;">
+              <label style="font-size:0.72rem;color:#7f5af0;font-weight:700;text-transform:uppercase;">Type de bouton</label>
+              <select id="cb-type" style="background:#1a2d42;border:1px solid #2a4060;border-radius:8px;padding:8px 10px;color:#fff;font-size:0.9rem;outline:none;">
+                <option value="both">✅ et ❌ (les deux)</option>
+                <option value="pos">✅ Positif seulement</option>
+                <option value="neg">❌ Négatif seulement</option>
+                <option value="neu">⚪ Neutre seulement</option>
+              </select>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:4px;">
+              <label style="font-size:0.72rem;color:#7f5af0;font-weight:700;text-transform:uppercase;">Points marqués (si applicable)</label>
+              <select id="cb-pts" style="background:#1a2d42;border:1px solid #2a4060;border-radius:8px;padding:8px 10px;color:#fff;font-size:0.9rem;outline:none;">
+                <option value="0">Aucun point</option>
+                <option value="1">1 point</option>
+                <option value="2">2 points</option>
+                <option value="3">3 points</option>
+                <option value="4">4 points</option>
+                <option value="5">5 points</option>
+                <option value="7">7 points</option>
+              </select>
+            </div>
+          </div>
+          <button onclick="addCustomButton()" style="background:linear-gradient(135deg,#7f5af0,#5f3dc4);border:none;border-radius:8px;color:#fff;padding:10px;font-size:0.9rem;font-weight:700;cursor:pointer;">➕ Ajouter ce bouton</button>
+        </div>
+      </div>
+
+      <!-- List of custom buttons -->
+      <div style="max-height:200px;overflow-y:auto;" id="custom-btn-list"></div>
+
+      <div class="modal-btns">
+        <button class="modal-btn modal-btn-skip" onclick="document.getElementById('custom-modal').style.display='none'">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GRAPH -->
+  <div id="tab-graph" style="display:none; padding:10px;">
+    <!-- Top stats bar -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:0.7rem;color:#00d4aa;font-weight:700;text-transform:uppercase;letter-spacing:1px;">TOTAL CHAÎNES</span>
+        <div class="chain-bubble pos" id="g-chains-pos">0</div>
+        <div class="chain-bubble neg" id="g-chains-neg">0</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:0.7rem;color:#00d4aa;font-weight:700;text-transform:uppercase;letter-spacing:1px;">DIFFÉRENTIEL</span>
+        <div class="diff-badge" id="g-diff">0</div>
+      </div>
+    </div>
+    <!-- Canvas -->
+    <div class="graph-canvas-wrap">
+      <canvas id="momentumChart"></canvas>
+    </div>
+    <!-- Chain detail -->
+    <div style="margin-top:10px;font-size:0.75rem;color:#aaa;text-align:center;" id="chain-detail"></div>
+  </div>
+
+  <!-- HEATMAP -->
+  <div id="tab-heat" style="display:none">
+    <div class="heat-wrap" style="padding:12px;margin:12px;">
+      <div class="heat-title">Carte des zones — <span id="heat-period-label">1ère mi-temps</span></div>
+      <div class="heat-filter">
+        <button class="hf-btn active" onclick="setHeatFilter('all',this)">Toutes</button>
+        <button class="hf-btn" onclick="setHeatFilter('pos',this)">✅ Positives</button>
+        <button class="hf-btn" onclick="setHeatFilter('neg',this)">❌ Négatives</button>
+        <button class="hf-btn" onclick="setHeatFilter('neu',this)">⚪ Neutres</button>
+      </div>
+      <div class="field-outer" id="heatmap-field"></div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div id="tab-log" style="display:none; padding:12px;">
+    <div class="log-list" id="log-list"></div>
+  </div>
+
+  <!-- EXPORT -->
+  <div id="tab-export" style="display:none; padding:12px;">
+    <div class="export-card">
+      <h3>📊 Statistiques</h3>
+      <div class="stats-grid" id="stats-grid"></div>
+    </div>
+    <div class="export-card">
+      <h3>📤 Exporter</h3>
+      <button class="btn-export btn-csv" onclick="exportCSV()">⬇ CSV (Excel)</button>
+      <button class="btn-export btn-pdf" onclick="exportPDF()">⬇ PDF (impression)</button>
+    </div>
+    <button class="btn-export btn-reset" onclick="resetMatch()">🔄 Nouveau match</button>
+  </div>
+</div>
+
+<!-- ZONE MODAL -->
+<div class="modal-overlay" id="zone-modal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-title" id="zone-modal-title">📍 Où s'est passée cette action ?</div>
+    <div class="modal-sub">Touchez une zone sur le terrain — ou passez</div>
+    <div class="field-outer" id="zone-picker-field"></div>
+    <div class="modal-btns">
+      <button class="modal-btn modal-btn-skip" onclick="skipZone()">Passer sans zone</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const ITEMS=[
+  {code:'T',    label:'Touche'},
+  {code:'T(LA)',label:'Touche ligne adverse'},
+  {code:'M',    label:'Mêlée'},
+  {code:'M(IA)',label:'Mêlée intro adverse'},
+  {code:'P',    label:'Pénalité'},
+  {code:'P(T)', label:'Pénalité transformée', isPenTrans:true, pts:3},
+  {code:'E',    label:'Essai', isEssai:true, pts:5},
+  {code:'E(T)', label:'Essai transformé', isEssaiTrans:true, pts:2},
+  {code:'CRU',  label:'Contre-ruck'},
+  {code:'50/22',label:'50/22'},
+  {code:'CE',   label:"Coup d'envoi"},
+  {code:'CR',   label:'Coup de renvoi'},
+  {code:'BM',   label:'Ballon mort'},
+  {code:'BC',   label:'Ballon coffret'},
+  {code:'BR',   label:'Break'},
+  {code:'FR',   label:'Franchissement'},
+];
+
+function zoneKey(r,c){return 'r'+r+'c'+c;}
+function zoneName(key){
+  if(key==='eb-g')return 'En-but gauche';
+  if(key==='eb-d')return 'En-but droit';
+  const r=parseInt(key[1]),c=parseInt(key[3]);
+  return ['Côté haut','Milieu','Côté bas'][r]+' / '+['22m gauche','Centre gauche','Centre droit','22m droit'][c];
+}
+
+let matchInfo={}, events=[], currentMomentum=0, chart=null, period=1;
+let homeScore=0, awayScore=0;
+let chronoSeconds=0, chronoRunning=false, chronoInterval=null;
+let pendingEvent=null, heatFilter='all';
+let customButtons=[]; // {code, label, desc, btnType:'both'|'pos'|'neg'|'neu', pts}
+
+function openCustomModal(){
+  renderCustomBtnList();
+  document.getElementById('custom-modal').style.display='flex';
+}
+
+function addCustomButton(){
+  const code=document.getElementById('cb-code').value.trim().toUpperCase();
+  const label=document.getElementById('cb-label').value.trim();
+  const desc=document.getElementById('cb-desc').value.trim();
+  const btnType=document.getElementById('cb-type').value;
+  const pts=parseInt(document.getElementById('cb-pts').value)||0;
+  if(!code||!label){ showToast('⚠️ Abréviation et libellé obligatoires'); return; }
+  if(customButtons.find(b=>b.code===code)){ showToast('⚠️ Ce code existe déjà'); return; }
+  customButtons.push({code,label,desc,btnType,pts});
+  document.getElementById('cb-code').value='';
+  document.getElementById('cb-label').value='';
+  document.getElementById('cb-desc').value='';
+  document.getElementById('cb-pts').value='0';
+  renderCustomBtnList();
+  rebuildCustomButtonsInGrid();
+  showToast('✅ Bouton "'+code+'" ajouté !');
+}
+
+function removeCustomButton(code){
+  customButtons=customButtons.filter(b=>b.code!==code);
+  renderCustomBtnList();
+  rebuildCustomButtonsInGrid();
+}
+
+function renderCustomBtnList(){
+  const list=document.getElementById('custom-btn-list');
+  if(!list)return;
+  if(!customButtons.length){
+    list.innerHTML='<div style="text-align:center;color:#aaa;font-size:0.8rem;padding:10px;">Aucun bouton personnalisé pour l\'instant</div>';
+    return;
+  }
+  list.innerHTML=customButtons.map(b=>`
+    <div style="display:flex;align-items:center;gap:8px;background:#0d1b2a;border-radius:8px;padding:8px 10px;margin-bottom:6px;">
+      <div style="width:38px;height:38px;border-radius:8px;background:linear-gradient(135deg,#7f5af0,#5f3dc4);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.8rem;flex-shrink:0;">${b.code}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:0.85rem;">${b.label}</div>
+        <div style="font-size:0.7rem;color:#aaa;">${b.desc||'—'} &nbsp;|&nbsp; ${b.btnType==='both'?'✅❌':b.btnType==='pos'?'✅':b.btnType==='neg'?'❌':'⚪'}${b.pts?' &nbsp;|&nbsp; +'+b.pts+'pts':''}</div>
+      </div>
+      <button onclick="removeCustomButton('${b.code}')" style="background:none;border:1px solid #ff3c6e;border-radius:6px;color:#ff3c6e;padding:3px 9px;cursor:pointer;font-size:0.75rem;">✕</button>
+    </div>
+  `).join('');
+}
+
+function rebuildCustomButtonsInGrid(){
+  // Remove old custom buttons from grids
+  document.querySelectorAll('.btn-custom-dyn').forEach(el=>el.remove());
+  const posGrid=document.getElementById('pos-buttons');
+  const negGrid=document.getElementById('neg-buttons');
+  if(!posGrid||!negGrid)return;
+  customButtons.forEach(b=>{
+    if(b.btnType==='both'||b.btnType==='pos'){
+      const btn=document.createElement('button');
+      btn.className='btn-action btn-pos btn-custom-dyn';
+      btn.textContent=b.code; btn.title=b.label+(b.desc?' — '+b.desc:'')+(b.pts?' (+'+b.pts+'pts)':'');
+      btn.onclick=()=>addAction(b.code,b.label,'pos',{pts:b.pts});
+      posGrid.appendChild(btn);
+    }
+    if(b.btnType==='both'||b.btnType==='neg'){
+      const btn=document.createElement('button');
+      btn.className='btn-action btn-neg btn-custom-dyn';
+      btn.textContent=b.code; btn.title=b.label+(b.desc?' — '+b.desc:'')+(b.pts?' (+'+b.pts+'pts)':'');
+      btn.onclick=()=>addAction(b.code,b.label,'neg',{pts:b.pts});
+      negGrid.appendChild(btn);
+    }
+    if(b.btnType==='neu'){
+      // add to neutral row — not shown here for simplicity, use toast
+    }
+  });
+}
+
+// --- CHRONO ---
+function toggleChrono(){
+  if(chronoRunning){
+    clearInterval(chronoInterval);chronoRunning=false;
+    document.getElementById('btn-startstop').textContent='▶ Reprendre';
+    document.getElementById('btn-startstop').className='cbtn cbtn-start';
+    document.getElementById('chrono-display').className='chrono-display stopped';
+  } else {
+    chronoRunning=true;
+    chronoInterval=setInterval(()=>{chronoSeconds++;updateChronoDisplay();},1000);
+    document.getElementById('btn-startstop').textContent='⏸ Pause';
+    document.getElementById('btn-startstop').className='cbtn cbtn-pause';
+    document.getElementById('chrono-display').className='chrono-display running';
+  }
+}
+function resetChrono(){
+  clearInterval(chronoInterval);chronoRunning=false;chronoSeconds=0;updateChronoDisplay();
+  document.getElementById('btn-startstop').textContent='▶ Start';
+  document.getElementById('btn-startstop').className='cbtn cbtn-start';
+  document.getElementById('chrono-display').className='chrono-display';
+}
+function updateChronoDisplay(){
+  document.getElementById('chrono-display').textContent=pad(Math.floor(chronoSeconds/60))+':'+pad(chronoSeconds%60);
+}
+function setManualTime(){
+  const v=document.getElementById('manual-time').value.trim().split(':');
+  if(v.length===2){chronoSeconds=(parseInt(v[0])||0)*60+(parseInt(v[1])||0);updateChronoDisplay();document.getElementById('manual-time').value='';}
+}
+function getChronoLabel(){return pad(Math.floor(chronoSeconds/60))+':'+pad(chronoSeconds%60);}
+function pad(n){return String(n).padStart(2,'0');}
+
+// --- MATCH ---
+function startMatch(){
+  matchInfo={
+    home:document.getElementById('team-home').value||'Domicile',
+    away:document.getElementById('team-away').value||'Visiteur',
+    date:document.getElementById('match-date').value||new Date().toISOString().split('T')[0],
+    comp:document.getElementById('match-comp').value||'',
+    analyst:document.getElementById('analyst').value||'',
+    halfDuration:parseInt(document.getElementById('half-duration').value)||40,
+  };
+  document.getElementById('sb-home-name').textContent=matchInfo.home;
+  document.getElementById('sb-away-name').textContent=matchInfo.away;
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('app-screen').style.display='flex';
+  buildButtons(); initChart();
+  buildField('heatmap-field',false,heatFilter);
+  buildField('zone-picker-field',true,null);
+}
+
+function markHalftime(){
+  if(period===2)return;
+  period=2;
+  events.push({type:'marker',code:'MT',label:'Mi-temps',time:new Date(),chronoLabel:getChronoLabel(),momentum:currentMomentum,period:1});
+  resetChrono();
+  document.getElementById('period-label').textContent='2ème MT';
+  document.getElementById('heat-period-label').textContent='2ème mi-temps — terrain retourné';
+  updateAll(); showToast('🔔 Mi-temps — équipes retournées');
+}
+
+// --- BUTTONS ---
+function buildButtons(){
+  ['pos','neg'].forEach(t=>{
+    const g=document.getElementById(t+'-buttons');g.innerHTML='';
+    ITEMS.forEach(item=>{
+      const b=document.createElement('button');
+      b.className='btn-action btn-'+t;b.textContent=item.code;b.title=item.label;
+      b.onclick=()=>addAction(item.code,item.label,t,item);
+      g.appendChild(b);
+    });
+  });
+}
+function addCustom(type){
+  const inp=document.getElementById('custom-'+type+'-label'),val=inp.value.trim();
+  if(!val)return;addAction('...',val,type,{});inp.value='';
+}
+
+// --- ACTION ---
+function addAction(code,label,type,meta){
+  if(type==='pos') currentMomentum++;
+  else if(type==='neg') currentMomentum--;
+
+  // Score management
+  const pts=meta.pts||0;
+  if(pts>0){
+    if(type==='pos') homeScore+=pts;
+    else if(type==='neg') awayScore+=pts;
+  }
+
+  pendingEvent={
+    type,code,label,time:new Date(),chronoLabel:getChronoLabel(),chronoSeconds,
+    momentum:currentMomentum,period,zone:null,
+    isEssai:!!(meta.isEssai),isEssaiTrans:!!(meta.isEssaiTrans),isPenTrans:!!(meta.isPenTrans),
+    pts,
+    homeScoreAfter:homeScore, awayScoreAfter:awayScore,
+  };
+  document.getElementById('zone-modal-title').textContent='📍 '+code+' — '+label+' ('+getChronoLabel()+')';
+  buildField('zone-picker-field',true,null);
+  document.getElementById('zone-modal').style.display='flex';
+}
+function skipZone(){
+  if(!pendingEvent)return;
+  events.push(pendingEvent);pendingEvent=null;
+  document.getElementById('zone-modal').style.display='none';
+  updateAll();checkChains();
+}
+function selectZone(key){
+  if(!pendingEvent)return;
+  pendingEvent.zone={key,name:zoneName(key)};
+  events.push(pendingEvent);pendingEvent=null;
+  setTimeout(()=>{document.getElementById('zone-modal').style.display='none';updateAll();checkChains();},250);
+}
+
+// --- SCORE ---
+function recalcScore(){
+  homeScore=0;awayScore=0;
+  events.forEach(e=>{
+    if(e.type==='pos'&&e.pts) homeScore+=e.pts;
+    else if(e.type==='neg'&&e.pts) awayScore+=e.pts;
+  });
+  // update stored snapshots
+  let hs=0,as=0;
+  events.forEach(e=>{
+    if(e.type==='marker')return;
+    if(e.type==='pos'&&e.pts) hs+=e.pts;
+    else if(e.type==='neg'&&e.pts) as+=e.pts;
+    e.homeScoreAfter=hs; e.awayScoreAfter=as;
+  });
+}
+function updateScoreboard(){
+  document.getElementById('sb-home-pts').textContent=homeScore;
+  document.getElementById('sb-away-pts').textContent=awayScore;
+  const mom=currentMomentum;
+  const col=mom>0?'#00d4aa':mom<0?'#ff3c6e':'#aaa';
+  const txt='Momentum : '+(mom>=0?'+':'')+mom;
+  const msb=document.getElementById('sb-momentum');
+  msb.textContent=txt; msb.style.color=col;
+  const pos=events.filter(e=>e.type==='pos').length;
+  const neg=events.filter(e=>e.type==='neg').length;
+  document.getElementById('sb-actions').textContent=pos+'+ / '+neg+'−';
+  // detail pts
+  const hPts=[],aPts=[];
+  events.forEach(e=>{
+    if(!e.pts)return;
+    if(e.type==='pos') hPts.push(e.code+' +'+e.pts);
+    else if(e.type==='neg') aPts.push(e.code+' +'+e.pts);
+  });
+  document.getElementById('sb-home-detail').textContent=hPts.slice(-3).join(' ');
+  document.getElementById('sb-away-detail').textContent=aPts.slice(-3).join(' ');
+  document.getElementById('total-count') && (document.getElementById('total-count').textContent=events.filter(e=>e.type!=='marker').length);
+}
+
+// --- CHART ---
+function initChart(){
+  const ctx=document.getElementById('momentumChart').getContext('2d');
+  chart=new Chart(ctx,{
+    type:'line',
+    data:{labels:['0:00'],datasets:[
+      {
+        label:'Momentum',data:[0],
+        borderColor:'#00bcd4',backgroundColor:'transparent',
+        borderWidth:2.5,tension:0.35,fill:false,
+        pointRadius:4,pointBackgroundColor:'#00bcd4',pointBorderColor:'#00bcd4',
+        pointStyle:'circle',
+        order:2,
+      },
+      // Chain pos overlay (hidden data, drawn via plugin)
+      {label:'_pos',data:[null],borderColor:'transparent',backgroundColor:'transparent',pointRadius:0,order:3},
+      {label:'_neg',data:[null],borderColor:'transparent',backgroundColor:'transparent',pointRadius:0,order:3},
+    ]},
+    options:{
+      responsive:true,
+      animation:{duration:200},
+      scales:{
+        y:{
+          grid:{color:'rgba(255,255,255,0.06)'},
+          ticks:{color:'#aaa',stepSize:1},
+          title:{display:false},
+        },
+        x:{
+          grid:{color:'rgba(255,255,255,0.04)'},
+          ticks:{color:'#666',maxTicksLimit:16,font:{size:9}},
+        }
+      },
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:(ctx)=>{
+          const i=ctx.dataIndex;
+          if(i===0||ctx.dataset.label.startsWith('_'))return null;
+          const ev=events.filter(e=>e.type!=='marker')[i-1];
+          if(!ev)return null;
+          const icon=ev.type==='pos'?'✅':ev.type==='neg'?'❌':'⚪';
+          const sp=ev.isEssai?'🏉':ev.isEssaiTrans?'🏉+2':ev.isPenTrans?'🥅':'';
+          let t=icon+' '+ev.code+sp+' ('+ev.momentum+')';
+          if(ev.pts)t+=' | Score '+ev.homeScoreAfter+'-'+ev.awayScoreAfter;
+          if(ev.zone)t+=' | '+ev.zone.name;
+          return t;
+        }}},
+        momentumPlugin:{}
+      }
+    },
+    plugins:[momentumPlugin]
+  });
+}
+
+// Custom plugin: draws chain overlays + icons
+const momentumPlugin={
+  id:'momentumPlugin',
+  afterDraw(chart){
+    const ctx=chart.ctx;
+    const ds=chart.data.datasets[0];
+    const meta=chart.getDatasetMeta(0);
+    const real=events.filter(e=>e.type!=='marker');
+    if(!meta.data.length)return;
+
+    // Draw chains ≥ 4
+    const chains=getAllChains(real);
+    [...chains.pos.map(c=>({...c,color:'#00e676'})), ...chains.neg.map(c=>({...c,color:'#ff3c6e'}))].forEach(chain=>{
+      const startIdx=chain.start+1, endIdx=chain.end+1; // +1 because index 0 is origin
+      if(startIdx>=meta.data.length||endIdx>=meta.data.length)return;
+      const pts=[];
+      for(let i=startIdx;i<=endIdx;i++) pts.push({x:meta.data[i].x, y:meta.data[i].y});
+      if(pts.length<2)return;
+      ctx.save();
+      ctx.strokeStyle=chain.color;
+      ctx.lineWidth=2.5;
+      ctx.shadowColor=chain.color;
+      ctx.shadowBlur=6;
+      ctx.beginPath();
+      // Draw a rounded "lasso" around the chain points
+      const pad=18;
+      const minX=Math.min(...pts.map(p=>p.x))-pad;
+      const maxX=Math.max(...pts.map(p=>p.x))+pad;
+      const minY=Math.min(...pts.map(p=>p.y))-pad;
+      const maxY=Math.max(...pts.map(p=>p.y))+pad;
+      const rr=Math.min(24,(maxX-minX)/2,(maxY-minY)/2);
+      roundRect(ctx,minX,minY,maxX-minX,maxY-minY,rr);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Draw icons on key events
+    real.forEach((ev,i)=>{
+      const pt=meta.data[i+1];
+      if(!pt)return;
+      const x=pt.x, y=pt.y;
+      ctx.save();
+      ctx.font='bold 13px serif';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      if(ev.isEssai||ev.isEssaiTrans){
+        ctx.fillText('🏉',x,y-14);
+      } else if(ev.isPenTrans){
+        drawGoalPostIcon(ctx,x,y-14);
+      }
+      // Mi-temps dashed line
+      ctx.restore();
+    });
+
+    // Draw halftime line
+    const mtIdx=events.findIndex(e=>e.type==='marker'&&e.code==='MT');
+    if(mtIdx>=0){
+      const realBefore=events.slice(0,mtIdx).filter(e=>e.type!=='marker').length;
+      const pt=meta.data[realBefore];
+      if(pt){
+        ctx.save();
+        ctx.strokeStyle='rgba(255,255,255,0.3)';
+        ctx.lineWidth=1.5;
+        ctx.setLineDash([6,4]);
+        ctx.beginPath();
+        ctx.moveTo(pt.x,chart.chartArea.top);
+        ctx.lineTo(pt.x,chart.chartArea.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle='rgba(255,255,255,0.5)';
+        ctx.font='bold 9px sans-serif';
+        ctx.textAlign='center';
+        ctx.fillText('MI-TEMPS',pt.x,chart.chartArea.bottom+12);
+        ctx.restore();
+      }
+    }
+
+    // MT1 / MT2 labels
+    const ca=chart.chartArea;
+    ctx.save();
+    ctx.fillStyle='rgba(255,255,255,0.12)';
+    ctx.font='bold 18px sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='bottom';
+    if(mtIdx>=0){
+      const realBefore=events.slice(0,mtIdx).filter(e=>e.type!=='marker').length;
+      const pt=meta.data[realBefore];
+      if(pt){
+        ctx.fillText('MT 1',(ca.left+pt.x)/2, ca.bottom);
+        ctx.fillText('MT 2',(pt.x+ca.right)/2, ca.bottom);
+      }
+    } else {
+      ctx.fillText('MT 1',(ca.left+ca.right)/2, ca.bottom);
+    }
+    ctx.restore();
+  }
+};
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r);
+  ctx.closePath();
+}
+
+function drawGoalPostIcon(ctx,x,y){
+  ctx.save();
+  ctx.strokeStyle='#ffc800'; ctx.lineWidth=1.8; ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(x,y+6); ctx.lineTo(x,y-2); // stem
+  ctx.moveTo(x-7,y-2); ctx.lineTo(x+7,y-2); // crossbar
+  ctx.moveTo(x-7,y-2); ctx.lineTo(x-7,y-7); // left post
+  ctx.moveTo(x+7,y-2); ctx.lineTo(x+7,y-7); // right post
+  ctx.stroke();
+  ctx.restore();
+}
+
+function updateChart(){
+  if(!chart)return;
+  const real=events.filter(e=>e.type!=='marker');
+  chart.data.labels=['0:00',...real.map(e=>e.chronoLabel)];
+  chart.data.datasets[0].data=[0,...real.map(e=>e.momentum)];
+  // Color points
+  chart.data.datasets[0].pointBackgroundColor=[
+    '#00bcd4',
+    ...real.map(e=>e.type==='pos'?'#00d4aa':e.type==='neg'?'#ff3c6e':'#0099cc')
+  ];
+  chart.data.datasets[0].pointRadius=[3,...real.map(e=>(e.isEssai||e.isEssaiTrans||e.isPenTrans)?6:3)];
+  chart.update();
+
+  // Update chain bubbles + diff
+  const chains=getAllChains(real);
+  document.getElementById('g-chains-pos').textContent=chains.pos.length;
+  document.getElementById('g-chains-neg').textContent=chains.neg.length;
+  const diff=currentMomentum;
+  const diffEl=document.getElementById('g-diff');
+  diffEl.textContent=(diff>=0?'+':'')+diff;
+  diffEl.className='diff-badge'+(diff<0?' neg':'');
+}
+
+function getAllChains(real){
+  const pos=[],neg=[];
+  let cur=null,len=0,start=0;
+  function flush(i){if(cur&&len>=4)(cur==='pos'?pos:neg).push({len,start,end:i-1});}
+  real.forEach((ev,i)=>{
+    if(ev.type==='neu'){flush(i);cur=null;len=0;return;}
+    if(ev.type===cur)len++;
+    else{flush(i);cur=ev.type;len=1;start=i;}
+  });
+  flush(real.length);
+  return{pos,neg};
+}
+
+// --- CHAINS CHECK ---
+function checkChains(){
+  const real=events.filter(e=>e.type!=='marker');
+  let posC=0,negC=0;
+  for(let i=real.length-1;i>=0;i--){
+    if(real[i].type==='pos'){if(negC===0)posC++;else break;}
+    else if(real[i].type==='neg'){if(posC===0)negC++;else break;}
+    else break;
+  }
+  if(posC===4) showToast('⚡ CHAÎNE POSITIVE x4 — Essai/Pénalité possible !');
+  if(negC===4) showToast('🚨 CHAÎNE NÉGATIVE x4 — En danger !');
+
+  const chains=getAllChains(real);
+  const maxPos=chains.pos.length?Math.max(...chains.pos.map(c=>c.len)):0;
+  const maxNeg=chains.neg.length?Math.max(...chains.neg.map(c=>c.len)):0;
+  let det=`Chaînes ≥4 terminées — ✅ ${chains.pos.length}${maxPos?' (max '+maxPos+')':''}   ❌ ${chains.neg.length}${maxNeg?' (max '+maxNeg+')':''}`;
+  if(posC>0) det+=`   |   Série en cours ✅ : ${posC}`;
+  if(negC>0) det+=`   |   Série en cours ❌ : ${negC}`;
+  const el=document.getElementById('chain-detail');
+  if(el)el.textContent=det;
+}
+
+// --- LOG ---
+function updateLog(){
+  const list=document.getElementById('log-list');list.innerHTML='';
+  [...events].reverse().forEach((ev,ri)=>{
+    const i=events.length-1-ri;
+    if(ev.type==='marker'){
+      const d=document.createElement('div');d.className='period-marker';
+      d.textContent='— '+ev.label+' ('+ev.chronoLabel+') —';list.appendChild(d);return;
+    }
+    const d=document.createElement('div');d.className='log-item';
+    const dot=document.createElement('div');dot.className='log-dot '+ev.type;
+    const lbl=document.createElement('div');lbl.className='log-label';
+    const icon=ev.type==='pos'?'✅':ev.type==='neg'?'❌':'⚪';
+    const sp=ev.isEssai?'🏉':ev.isEssaiTrans?'🏉':ev.isPenTrans?'🥅':'';
+    lbl.textContent=icon+' '+ev.code+sp+' — '+ev.label+(ev.pts?' (+'+ev.pts+'pts)':'');
+    const zn=document.createElement('div');zn.className='log-zone';
+    zn.textContent=ev.zone?'📍 '+ev.zone.name:'';
+    const td=document.createElement('div');td.style.cssText='text-align:right;min-width:70px;';
+    const t1=document.createElement('div');t1.className='log-time';t1.textContent='⏱ '+ev.chronoLabel+' P'+ev.period;
+    const t2=document.createElement('div');t2.className='log-realtime';t2.textContent=ev.homeScoreAfter+'-'+ev.awayScoreAfter;
+    td.appendChild(t1);td.appendChild(t2);
+    const un=document.createElement('button');un.className='log-undo';un.textContent='↩';un.onclick=()=>undoEvent(i);
+    d.appendChild(dot);d.appendChild(lbl);d.appendChild(zn);d.appendChild(td);d.appendChild(un);
+    list.appendChild(d);
+  });
+}
+
+function undoEvent(idx){
+  const ev=events[idx];if(!ev||ev.type==='marker')return;
+  events.splice(idx,1);
+  currentMomentum=0;
+  events.forEach(e=>{
+    if(e.type==='pos'){currentMomentum++;e.momentum=currentMomentum;}
+    else if(e.type==='neg'){currentMomentum--;e.momentum=currentMomentum;}
+    else if(e.type!=='marker'){e.momentum=currentMomentum;}
+  });
+  recalcScore();
+  updateAll();checkChains();
+}
+
+// --- FIELD ---
+function buildField(containerId,interactive,filterType){
+  const wrap=document.getElementById(containerId);if(!wrap)return;
+  const leftTeam=period===1?(matchInfo.home||'DOM'):(matchInfo.away||'ADV');
+  const rightTeam=period===1?(matchInfo.away||'ADV'):(matchInfo.home||'DOM');
+  const W=560,H=300,ebW=46,playW=W-2*ebW,colW=playW/4,rowH=H/3,rx=10;
+  let svg=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block;">`;
+  svg+=`<rect width="${W}" height="${H}" fill="#2e8b4e"/>`;
+  for(let c=0;c<4;c++){if(c%2===0)svg+=`<rect x="${ebW+c*colW}" y="0" width="${colW}" height="${H}" fill="#34a058" opacity="0.35"/>`;}
+  svg+=`<rect x="4" y="4" width="${W-8}" height="${H-8}" fill="none" stroke="white" stroke-width="2.5" rx="6"/>`;
+  svg+=`<rect x="4" y="4" width="${ebW-4}" height="${H-8}" fill="none" stroke="white" stroke-width="1.5"/>`;
+  svg+=`<rect x="${W-ebW}" y="4" width="${ebW-4}" height="${H-8}" fill="none" stroke="white" stroke-width="1.5"/>`;
+  for(let c=1;c<4;c++){const x=ebW+c*colW;svg+=`<line x1="${x}" y1="4" x2="${x}" y2="${H-4}" stroke="white" stroke-width="1" stroke-dasharray="8,5" opacity="0.5"/>`;}
+  svg+=`<line x1="${ebW+colW}" y1="4" x2="${ebW+colW}" y2="${H-4}" stroke="white" stroke-width="2" opacity="0.9"/>`;
+  svg+=`<line x1="${ebW+3*colW}" y1="4" x2="${ebW+3*colW}" y2="${H-4}" stroke="white" stroke-width="2" opacity="0.9"/>`;
+  svg+=`<line x1="${W/2}" y1="4" x2="${W/2}" y2="${H-4}" stroke="white" stroke-width="2.5"/>`;
+  for(let r=1;r<3;r++)svg+=`<line x1="${ebW}" y1="${r*rowH}" x2="${W-ebW}" y2="${r*rowH}" stroke="white" stroke-width="1" stroke-dasharray="8,5" opacity="0.5"/>`;
+  svg+=svgGoalPost(ebW+2,H/2,true);svg+=svgGoalPost(W-ebW-2,H/2,false);
+  svg+=`<text x="${ebW/2+2}" y="${H/2}" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="9" font-weight="700" opacity="0.3" font-family="sans-serif" transform="rotate(-90,${ebW/2+2},${H/2})">${leftTeam}</text>`;
+  svg+=`<text x="${W-ebW/2-2}" y="${H/2}" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="9" font-weight="700" opacity="0.3" font-family="sans-serif" transform="rotate(90,${W-ebW/2-2},${H/2})">${rightTeam}</text>`;
+  const allKeys=['eb-g','eb-d',...Array.from({length:12},(_,i)=>zoneKey(Math.floor(i/4),i%4))];
+  const maxCount=Math.max(...allKeys.map(k=>countForZone(k,filterType)),1);
+  svg+=drawZone(4,4,ebW-4,H-8,rx,'eb-g',interactive,countForZone('eb-g',filterType),maxCount,filterType);
+  svg+=drawZone(W-ebW,4,ebW-4,H-8,rx,'eb-d',interactive,countForZone('eb-d',filterType),maxCount,filterType);
+  for(let r=0;r<3;r++)for(let c=0;c<4;c++){
+    svg+=drawZone(ebW+c*colW+2,r*rowH+2,colW-4,rowH-4,rx,zoneKey(r,c),interactive,countForZone(zoneKey(r,c),filterType),maxCount,filterType);
+  }
+  svg+=`</svg>`;wrap.innerHTML=svg;
+  if(interactive){
+    wrap.querySelectorAll('[data-zone]').forEach(el=>{
+      el.style.cursor='pointer';
+      el.addEventListener('click',()=>selectZone(el.dataset.zone));
+      el.addEventListener('mouseenter',()=>{el.style.opacity='0.5';});
+      el.addEventListener('mouseleave',()=>{el.style.opacity='0.08';});
+    });
+  }
+}
+function drawZone(x,y,w,h,rx,key,interactive,count,maxCount,filterType){
+  const fillColor=filterType==='neg'?'#ff3c6e':filterType==='neu'?'#0099cc':'#00d4aa';
+  let alpha=0.08;
+  if(!interactive&&count>0)alpha=0.18+0.62*(count/maxCount);
+  let s=`<rect data-zone="${key}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${interactive?'white':fillColor}" opacity="${alpha.toFixed(2)}" style="transition:opacity 0.15s"/>`;
+  if(!interactive&&count>0)s+=`<text x="${x+w/2}" y="${y+h/2}" text-anchor="middle" dominant-baseline="middle" fill="white" font-size="13" font-weight="900" opacity="0.95" font-family="sans-serif" pointer-events="none">${count}</text>`;
+  return s;
+}
+function countForZone(key,filterType){
+  return events.filter(e=>e.zone&&e.zone.key===key&&(filterType==='all'||!filterType||e.type===filterType)).length;
+}
+function svgGoalPost(cx,cy,left){
+  const d=left?1:-1;
+  return`<g stroke="white" stroke-width="2.2" fill="none" opacity="0.85">
+    <line x1="${cx}" y1="${cy-16}" x2="${cx}" y2="${cy+16}"/>
+    <line x1="${cx}" y1="${cy}" x2="${cx+d*14}" y2="${cy}"/>
+    <line x1="${cx+d*14}" y1="${cy-10}" x2="${cx+d*14}" y2="${cy+10}"/>
+  </g>`;
+}
+
+// --- STATS ---
+function updateStats(){
+  const pos=events.filter(e=>e.type==='pos').length;
+  const neg=events.filter(e=>e.type==='neg').length;
+  const neu=events.filter(e=>e.type==='neu').length;
+  const total=pos+neg+neu,ratio=total>0?Math.round((pos/total)*100):0;
+  const vals=events.filter(e=>e.type!=='marker').map(e=>e.momentum);
+  const maxV=vals.length?Math.max(...vals):0,minV=vals.length?Math.min(...vals):0;
+  document.getElementById('stats-grid').innerHTML=`
+    <div class="stat-box"><div class="val pos">${pos}</div><div class="lbl">Actions +</div></div>
+    <div class="stat-box"><div class="val neg">${neg}</div><div class="lbl">Actions −</div></div>
+    <div class="stat-box"><div class="val" style="color:#00d4aa">${homeScore}</div><div class="lbl">Score ${matchInfo.home||'DOM'}</div></div>
+    <div class="stat-box"><div class="val" style="color:#ff3c6e">${awayScore}</div><div class="lbl">Score ${matchInfo.away||'ADV'}</div></div>
+    <div class="stat-box"><div class="val" style="color:#ffc800">${ratio}%</div><div class="lbl">Taux positif</div></div>
+    <div class="stat-box"><div class="val neu">${neu}</div><div class="lbl">Neutres</div></div>
+    <div class="stat-box"><div class="val pos">+${maxV}</div><div class="lbl">Pic max</div></div>
+    <div class="stat-box"><div class="val neg">${minV}</div><div class="lbl">Creux min</div></div>`;
+}
+
+function updateAll(){
+  recalcScore();updateScoreboard();updateChart();updateLog();updateStats();
+  buildField('heatmap-field',false,heatFilter);
+}
+
+function setHeatFilter(f,el){
+  heatFilter=f;
+  document.querySelectorAll('.hf-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  buildField('heatmap-field',false,heatFilter);
+}
+
+// --- EXPORT ---
+function exportCSV(){
+  let csv='N°;Période;Chrono;Heure;Type;Code;Action;Zone;Score;Momentum\n';
+  let n=0;
+  events.forEach(ev=>{
+    if(ev.type==='marker'){csv+=`;${ev.period};${ev.chronoLabel};;;${ev.label};;;;\n`;return;}
+    n++;
+    csv+=`${n};${ev.period};${ev.chronoLabel};${ev.time.toLocaleTimeString('fr-FR')};${ev.type==='pos'?'Positif':ev.type==='neg'?'Négatif':'Neutre'};${ev.code};${ev.label};${ev.zone?ev.zone.name:''};${ev.homeScoreAfter||0}-${ev.awayScoreAfter||0};${ev.momentum}\n`;
+  });
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`Momentums_${matchInfo.home}_vs_${matchInfo.away}_${matchInfo.date}.csv`;
+  a.click();URL.revokeObjectURL(url);
+}
+
+function exportPDF(){
+  const pos=events.filter(e=>e.type==='pos').length,neg=events.filter(e=>e.type==='neg').length;
+  const total=pos+neg,ratio=total?Math.round((pos/total)*100):0;
+  let rows='',n=0;
+  events.forEach(ev=>{
+    if(ev.type==='marker'){rows+=`<tr style="background:#ede9ff"><td colspan="7" style="text-align:center;font-weight:700;color:#7f5af0">— ${ev.label} — (${ev.chronoLabel})</td></tr>`;return;}
+    n++;
+    const color=ev.type==='pos'?'#00b894':ev.type==='neg'?'#d63031':'#0099cc';
+    const icon=ev.type==='pos'?'✅':ev.type==='neg'?'❌':'⚪';
+    rows+=`<tr><td>${n}</td><td>P${ev.period}</td><td>⏱${ev.chronoLabel}</td><td>${ev.time.toLocaleTimeString('fr-FR')}</td><td>${icon}${ev.code} ${ev.label}${ev.pts?' (+'+ev.pts+'pts)':''}</td><td>${ev.zone?ev.zone.name:'—'}</td><td style="color:${color};font-weight:700">${ev.momentum>=0?'+':''}${ev.momentum} (${ev.homeScoreAfter||0}-${ev.awayScoreAfter||0})</td></tr>`;
+  });
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:Arial,sans-serif;padding:24px;color:#222}h1{font-size:1.4rem;color:#0d1b2a}.meta{color:#555;margin-bottom:12px;font-size:0.85rem}.stats{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}.sbox{background:#f5f5f5;border-radius:8px;padding:10px 14px;text-align:center}.sval{font-size:1.3rem;font-weight:900}table{width:100%;border-collapse:collapse;font-size:0.82rem}th{background:#0d1b2a;color:#fff;padding:7px;text-align:left}td{padding:5px 7px;border-bottom:1px solid #eee}tr:nth-child(even){background:#f9f9f9}</style></head><body>
+  <h1>🏉 MOMENTUMS — ${matchInfo.home} vs ${matchInfo.away}</h1>
+  <div class="meta">${matchInfo.comp} | ${matchInfo.date}${matchInfo.analyst?' | Analyste : '+matchInfo.analyst:''}</div>
+  <div class="stats">
+    <div class="sbox"><div class="sval" style="color:#00b894">${homeScore}</div><div>${matchInfo.home}</div></div>
+    <div class="sbox"><div class="sval" style="color:#d63031">${awayScore}</div><div>${matchInfo.away}</div></div>
+    <div class="sbox"><div class="sval" style="color:#00b894">${pos}</div><div>Actions +</div></div>
+    <div class="sbox"><div class="sval" style="color:#d63031">${neg}</div><div>Actions −</div></div>
+    <div class="sbox"><div class="sval" style="color:#f39c12">${ratio}%</div><div>Taux +</div></div>
+    <div class="sbox"><div class="sval">${currentMomentum>=0?'+':''}${currentMomentum}</div><div>Momentum final</div></div>
+  </div>
+  <table><thead><tr><th>N°</th><th>Pér.</th><th>Chrono</th><th>Heure</th><th>Action</th><th>Zone</th><th>Momentum / Score</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+  const win=window.open('','_blank');win.document.write(html);win.document.close();setTimeout(()=>win.print(),500);
+}
+
+function resetMatch(){
+  if(!confirm('Réinitialiser ?'))return;
+  events=[];currentMomentum=0;period=1;homeScore=0;awayScore=0;
+  clearInterval(chronoInterval);chronoRunning=false;chronoSeconds=0;updateChronoDisplay();
+  document.getElementById('btn-startstop').textContent='▶ Start';
+  document.getElementById('btn-startstop').className='cbtn cbtn-start';
+  document.getElementById('chrono-display').className='chrono-display';
+  document.getElementById('period-label').textContent='1ère MT';
+  document.getElementById('app-screen').style.display='none';
+  document.getElementById('setup-screen').style.display='flex';
+  if(chart){chart.destroy();chart=null;}
+}
+
+function showTab(name,el){
+  ['actions','graph','heat','log','export'].forEach(t=>{const d=document.getElementById('tab-'+t);if(d)d.style.display='none';});
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).style.display='block';
+  if(el)el.classList.add('active');
+  if(name==='graph'){updateChart();checkChains();}
+  if(name==='heat')buildField('heatmap-field',false,heatFilter);
+  if(name==='log')updateLog();
+  if(name==='export')updateStats();
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.className='toast show';
+  setTimeout(()=>t.className='toast',3200);
+}
+
+document.getElementById('match-date').value=new Date().toISOString().split('T')[0];
+</script>
+</body>
+</html>
